@@ -15,10 +15,13 @@
                                                                            
 ]]
 
+repeat task.wait() until game:IsLoaded()
+
 local cloneref = cloneref or function(obj) return obj end
 local gethui = gethui or function() return cloneref(game:GetService("CoreGui")) end
+local env = (getgenv and getgenv()) or _G
 
--- services
+--services
 local TweenService = cloneref(game:GetService("TweenService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local HttpService = cloneref(game:GetService("HttpService"))
@@ -29,46 +32,47 @@ local Players = cloneref(game:GetService("Players"))
 
 local hui = gethui()
 
-if getgenv().AbyssKeySysLoaded and hui:FindFirstChild("AbyssKeySystem") then return getgenv().Abyss end
-if getgenv().AbyssKeySysLoaded and hui:FindFirstChild("AbyssKeylessSystem") then return getgenv().Abyss end
-getgenv().AbyssKeySysLoaded = true
-getgenv().AbyssKeySysClosed = false
+if env.AbyssKeySystemLoaded and hui:FindFirstChild("AbyssKeySystem") then return env.AbyssKeySystem end
+if env.AbyssKeySystemLoaded and hui:FindFirstChild("AbyssKeylessSystem") then return env.AbyssKeySystem end
+env.AbyssKeySystemLoaded = true
+env.AbyssKeySystemClosed = false
 
 local Abyss = {}
 
--- appearance
+--appearance
 Abyss.Appearance = {
-    Title = "Abyss Hub",
+    Title = "Abyss",
     Subtitle = "Enter your key to continue",
-    Icon = "rbxassetid://71379383163961",
+    Icon = "rbxassetid://103253995580150",
     IconSize = UDim2.new(0, 30, 0, 30)
 }
 
--- links
+--links
 Abyss.Links = {
     GetKey = "",
     Discord = "Soon..."
 }
 
--- storage
+--storage
 Abyss.Storage = {
     FileName = "Abyss_Key",
     Remember = true,
     AutoLoad = true
 }
 
--- options
+--options
 Abyss.Options = {
     Keyless = nil,
     KeylessUI = false,
     Blur = true,
-    Draggable = true
+    Draggable = true,
+    NoGetKey = false
 }
 
--- theme
+--theme
 Abyss.Theme = {
-    Accent = Color3.fromRGB(139, 0, 0),
-    AccentHover = Color3.fromRGB(170, 20, 20),
+    Accent = Color3.fromRGB(0, 71, 171),
+    AccentHover = Color3.fromRGB(30, 100, 210),
     Background = Color3.fromRGB(15, 15, 15),
     Header = Color3.fromRGB(20, 20, 20),
     Input = Color3.fromRGB(25, 25, 25),
@@ -77,14 +81,14 @@ Abyss.Theme = {
     Success = Color3.fromRGB(50, 205, 110),
     Error = Color3.fromRGB(245, 70, 90),
     Warning = Color3.fromRGB(255, 180, 50),
-    StatusIdle = Color3.fromRGB(180, 80, 80),
+    StatusIdle = Color3.fromRGB(80, 100, 180),
     Discord = Color3.fromRGB(88, 101, 242),
     DiscordHover = Color3.fromRGB(114, 137, 218),
-    Divider = Color3.fromRGB(45, 45, 70),
+    Divider = Color3.fromRGB(45, 60, 90),
     Pending = Color3.fromRGB(60, 60, 60)
 }
 
--- callbacks
+--callbacks
 Abyss.Callbacks = {
     OnVerify = nil,
     OnSuccess = nil,
@@ -94,7 +98,7 @@ Abyss.Callbacks = {
 
 Abyss.Changelog = {}
 
--- shop
+--shop
 Abyss.Shop = {
     Enabled = false,
     Icon = "",
@@ -104,7 +108,7 @@ Abyss.Shop = {
     Link = ""
 }
 
--- internal
+--internal
 local Internal = {
     Junkie = nil,
     BlurEffect = nil,
@@ -124,12 +128,13 @@ local IconFiles = {
     alert = "mdi-alert-octagon-outline.png",
     lock = "lucide-user-lock.png",
     loading = "nonicons-loading-16.png",
-    close = "material-symbols--dangerous-outline.png",
-    changelog = "ant-design--sync-outlined.png",
+    close = "material-symbols-dangerous-outline.png",
+    changelog = "ant-design-sync-outlined.png",
     logo = "Abyss.png",
     user = "User.png",
     clock = "Clock.png",
-    cart = "Cart.png"
+    cart = "Cart.png",
+    nogetkey = "lucide-lock.png"
 }
 
 local FallbackIcons = {
@@ -143,16 +148,17 @@ local FallbackIcons = {
     loading = "rbxassetid://116535712789945",
     close = "rbxassetid://6022668916",
     changelog = "rbxassetid://138133190015277",
-    logo = "rbxassetid://71379383163961",
+    logo = "rbxassetid://103253995580150",
     user = "rbxassetid://77400125196692",
     clock = "rbxassetid://87505349362628",
-    cart = "rbxassetid://114754518183872"
+    cart = "rbxassetid://114754518183872",
+    nogetkey = "rbxassetid://119765975153029"
 }
 
 local CachedIcons = {}
-local FolderPath = "Rayfield/Configurations/Abyss Hub"
+local FolderName = "Rayfield/Configurations/Abyss Hub"
 local IconsFolder = "Icons"
-local DefaultLogoAsset = "rbxassetid://71379383163961"
+local DefaultLogoAsset = "rbxassetid://103253995580150"
 
 local function isMobile()
     return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -175,7 +181,7 @@ end
 local fileSystemSupported = hasFileSystem()
 
 local function getFileName()
-    return FolderPath .. "/" .. Abyss.Storage.FileName .. ".txt"
+    return FolderName .. "/" .. Abyss.Storage.FileName .. ".txt"
 end
 
 local function saveKey(key)
@@ -201,14 +207,14 @@ end
 local function ensureFolders()
     if not fileSystemSupported then return false end
     pcall(function()
-        if not isfolder(FolderPath) then makefolder(FolderPath) end
-        if not isfolder(FolderPath .. "/" .. IconsFolder) then makefolder(FolderPath .. "/" .. IconsFolder) end
+        if not isfolder(FolderName) then makefolder(FolderName) end
+        if not isfolder(FolderName .. "/" .. IconsFolder) then makefolder(FolderName .. "/" .. IconsFolder) end
     end)
     return true
 end
 
 local function getIconPath(iconName)
-    return FolderPath .. "/" .. IconsFolder .. "/" .. IconFiles[iconName]
+    return FolderName .. "/" .. IconsFolder .. "/" .. IconFiles[iconName]
 end
 
 local function isIconCached(iconName)
@@ -261,7 +267,7 @@ end
 
 local function allIconsCached()
     if not fileSystemSupported then return false end
-    local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart"}
+    local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart", "nogetkey"}
     if shouldDownloadLogo() then table.insert(iconNames, "logo") end
     for _, name in ipairs(iconNames) do
         if not isIconCached(name) then return false end
@@ -271,7 +277,7 @@ end
 
 local function loadAllIconsFromCache()
     ensureFolders()
-    local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart"}
+    local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart", "nogetkey"}
     if shouldDownloadLogo() then table.insert(iconNames, "logo") end
     for _, name in ipairs(iconNames) do downloadIcon(name) end
     Internal.IconsLoaded = true
@@ -297,7 +303,7 @@ end
 local function getHWID()
     local hwid = nil
     pcall(function() if gethwid then hwid = gethwid() end end)
-    if not hwid then pcall(function() if getgenv().HWID then hwid = getgenv().HWID end end) end
+    if not hwid then pcall(function() if env.HWID then hwid = env.HWID end end) end
     if not hwid then pcall(function() if game.RobloxHWID then hwid = tostring(game.RobloxHWID) end end) end
     if not hwid then
         local player = cloneref(Players.LocalPlayer)
@@ -357,8 +363,8 @@ local function disableBlur()
 end
 
 local function fullCleanup()
-    getgenv().AbyssKeySysLoaded = false
-    getgenv().AbyssKeySysClosed = true
+    env.AbyssKeySystemLoaded = false
+    env.AbyssKeySystemClosed = true
     disableBlur()
     local gui1 = hui:FindFirstChild("AbyssKeySystem")
     local gui2 = hui:FindFirstChild("AbyssKeylessSystem")
@@ -711,7 +717,7 @@ local function ShowLoadingScreen(onComplete)
         task.wait(0.3)
         setPhase(2) ensureFolders() task.wait(0.25)
         setPhase(3)
-        local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart"}
+        local iconNames = {"key", "shield", "check", "copy", "discord", "alert", "lock", "loading", "close", "changelog", "user", "clock", "cart", "nogetkey"}
         if shouldDownloadLogo() then table.insert(iconNames, "logo") end
         for _, name in ipairs(iconNames) do downloadIcon(name) task.wait(0.06) end
         Internal.IconsLoaded = true
@@ -801,7 +807,7 @@ function Abyss:Notify(title, message, duration, iconType)
         warning = {"alert", Abyss.Theme.Warning}, shield = {"shield", Abyss.Theme.Accent},
         info = {"shield", Abyss.Theme.Accent}, key = {"key", Abyss.Theme.Accent},
         copy = {"copy", Abyss.Theme.Success}, discord = {"discord", Abyss.Theme.Discord},
-        close = {"close", Abyss.Theme.Error}
+        close = {"close", Abyss.Theme.Error}, nogetkey = {"nogetkey", Abyss.Theme.TextDim}
     }
 
     if iconMap[iconType] then
@@ -1267,8 +1273,68 @@ local function CreateUserInfoPanel(parent, windowWidth, panelHeight, panelWidth,
     divider2.AnchorPoint = Vector2.new(0.5, 0)
     divider2.BackgroundColor3 = Abyss.Theme.Divider
     divider2.BorderSizePixel = 0
-    divider2.LayoutOrder = 8
+    divider2.LayoutOrder = 6
     divider2.Parent = contentFrame
+
+    local hwidContainer = Instance.new("Frame")
+    hwidContainer.Size = UDim2.new(1, 0, 0, fieldHeight)
+    hwidContainer.BackgroundTransparency = 1
+    hwidContainer.LayoutOrder = 7
+    hwidContainer.Parent = contentFrame
+
+    local hwidTitle = Instance.new("TextLabel")
+    hwidTitle.Size = UDim2.new(1, 0, 0, 11)
+    hwidTitle.BackgroundTransparency = 1
+    hwidTitle.Text = "HWID"
+    hwidTitle.TextColor3 = Abyss.Theme.TextDim
+    hwidTitle.TextSize = titleSize
+    hwidTitle.Font = Enum.Font.ArimoBold
+    hwidTitle.TextXAlignment = Enum.TextXAlignment.Left
+    hwidTitle.Parent = hwidContainer
+
+    local fullHWID = getHWID()
+    local copyBtnSize = 18
+    local dotAreaWidth = panelWidth - 16 - copyBtnSize - 6
+    local hiddenDots = generateHiddenDots(dotAreaWidth, 5)
+
+    local hwidValue = Instance.new("TextLabel")
+    hwidValue.Size = UDim2.new(1, -(copyBtnSize + 6), 0, 14)
+    hwidValue.Position = UDim2.new(0, 0, 0, 11)
+    hwidValue.BackgroundTransparency = 1
+    hwidValue.Text = hiddenDots
+    hwidValue.TextColor3 = Abyss.Theme.TextDim
+    hwidValue.TextSize = isCompact and 9 or 10
+    hwidValue.Font = Enum.Font.ArimoBold
+    hwidValue.TextXAlignment = Enum.TextXAlignment.Left
+    hwidValue.TextTruncate = Enum.TextTruncate.AtEnd
+    hwidValue.Parent = hwidContainer
+
+    local copyBtn = Instance.new("ImageButton")
+    copyBtn.Size = UDim2.new(0, copyBtnSize, 0, copyBtnSize)
+    copyBtn.Position = UDim2.new(1, 0, 0.5, 1)
+    copyBtn.AnchorPoint = Vector2.new(1, 0.5)
+    copyBtn.BackgroundTransparency = 1
+    copyBtn.Image = getIcon("copy")
+    copyBtn.ImageColor3 = Abyss.Theme.TextDim
+    copyBtn.ScaleType = Enum.ScaleType.Fit
+    copyBtn.Parent = hwidContainer
+    copyBtn.MouseEnter:Connect(function() TweenService:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = Abyss.Theme.Accent}):Play() end)
+    copyBtn.MouseLeave:Connect(function() TweenService:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = Abyss.Theme.TextDim}):Play() end)
+    copyBtn.MouseButton1Click:Connect(function()
+        pcall(function() setclipboard(fullHWID) end)
+        TweenService:Create(copyBtn, TweenInfo.new(0.1), {ImageColor3 = Abyss.Theme.Success}):Play()
+        task.delay(0.3, function() TweenService:Create(copyBtn, TweenInfo.new(0.15), {ImageColor3 = Abyss.Theme.TextDim}):Play() end)
+        Abyss:Notify("Copied", "HWID copied to clipboard", 2, "copy")
+    end)
+
+    local divider3 = Instance.new("Frame")
+    divider3.Size = UDim2.new(1, 16, 0, 2)
+    divider3.Position = UDim2.new(0.5, 0, 0, 0)
+    divider3.AnchorPoint = Vector2.new(0.5, 0)
+    divider3.BackgroundColor3 = Abyss.Theme.Divider
+    divider3.BorderSizePixel = 0
+    divider3.LayoutOrder = 8
+    divider3.Parent = contentFrame
 
     local clockContainer = Instance.new("Frame")
     clockContainer.Size = UDim2.new(1, 0, 0, isCompact and 30 or 38)
@@ -1350,7 +1416,7 @@ end
 
 local function handleKeylessSkip()
     getgenv().SCRIPT_KEY = "KEYLESS"
-    getgenv().AbyssKeySysLoaded = false
+    env.AbyssKeySystemLoaded = false
     Abyss:Notify("Access Granted", "Keyless access approved!", 3, "success")
     task.wait(0.3)
     if Abyss.Callbacks.OnSuccess then Abyss.Callbacks.OnSuccess() end
@@ -1720,7 +1786,7 @@ local function BuildKeylessUI()
     launchBtn.MouseButton1Click:Connect(function()
         Abyss:Notify("Launching", "Script loaded successfully!", 2, "success")
         getgenv().SCRIPT_KEY = "KEYLESS"
-        getgenv().AbyssKeySysLoaded = false
+        env.AbyssKeySystemLoaded = false
         closeDoorsThenExit(function()
             disableBlur()
             TweenService:Create(container, TweenInfo.new(0.4, Enum.EasingStyle.Quart), {Position = UDim2.new(0.5, 0, -0.5, 0)}):Play()
@@ -1983,7 +2049,12 @@ local function BuildKeyUI()
         return btn
     end
 
-    local acquireBtn = createButton("Get Key", "key", false, acquireStartY)
+    local acquireBtn = createButton(Abyss.Options.NoGetKey and "Unavailable" or "Get Key", Abyss.Options.NoGetKey and "nogetkey" or "key", false, acquireStartY)
+    if Abyss.Options.NoGetKey then
+        acquireBtn.Active = false
+        TweenService:Create(acquireBtn, TweenInfo.new(0), {BackgroundColor3 = Abyss.Theme.Pending}):Play()
+    end
+
     local redeemBtn = createButton("Redeem Key", "shield", true, acquireStartY + buttonHeight + 5)
     local bottomY = acquireStartY + buttonHeight * 2 + 10
 
@@ -2062,7 +2133,6 @@ local function BuildKeyUI()
         discordBtn.Position = UDim2.new(0.5, 22, 0, bottomY)
     end
 
-    -- shop panel anchored to bottom of mainFrame with correct sizing
     if showShop then
         local shopDivider = Instance.new("Frame")
         shopDivider.Size = UDim2.new(1, 0, 0, shopDividerHeight)
@@ -2082,7 +2152,6 @@ local function BuildKeyUI()
         shopFrame.ClipsDescendants = true
         shopFrame.Parent = mainFrame
 
-        -- bottom corner fix so rounded corners only show on bottom
         local shopCorner = Instance.new("UICorner", shopFrame)
         shopCorner.CornerRadius = UDim.new(0, 4)
 
@@ -2278,7 +2347,7 @@ local function BuildKeyUI()
         end
         redeemBtn.Active = true
         if valid then
-            saveKey(key) getgenv().SCRIPT_KEY = key getgenv().AbyssKeySysLoaded = false
+            saveKey(key) getgenv().SCRIPT_KEY = key env.AbyssKeySystemLoaded = false
             setStatus("success") Abyss:Notify("Success", "Key validated successfully!", 2, "success") task.wait(1)
             closeDoorsThenExit(function()
                 disableBlur()
@@ -2295,8 +2364,16 @@ local function BuildKeyUI()
 
     redeemBtn.MouseButton1Click:Connect(handleRedeem)
     acquireBtn.MouseButton1Click:Connect(function()
-        if Abyss.Links.GetKey ~= "" then Abyss:Notify("Copied", "Key link copied!", 3, "copy") pcall(function() setclipboard(Abyss.Links.GetKey) end)
-        else Abyss:Notify("Error", "No key link set", 3, "warning") end
+        if Abyss.Options.NoGetKey then
+            Abyss:Notify("Unavailable", "Get Key is unavailable", 3, "nogetkey")
+            return
+        end
+        if Abyss.Links.GetKey ~= "" then
+            Abyss:Notify("Copied", "Key link copied!", 3, "copy")
+            pcall(function() setclipboard(Abyss.Links.GetKey) end)
+        else
+            Abyss:Notify("Error", "No key link set", 3, "warning")
+        end
     end)
     discordBtn.MouseButton1Click:Connect(function()
         if Abyss.Links.Discord ~= "" then Abyss:Notify("Discord", "Invite link copied!", 2, "discord") pcall(function() setclipboard(Abyss.Links.Discord) end) end
@@ -2327,7 +2404,7 @@ function Abyss:Launch()
         end
         getgenv().SCRIPT_KEY = nil
     end
-    getgenv().AbyssKeySysClosed = false
+    env.AbyssKeySystemClosed = false
     EnsureIconsReady(function()
         if Abyss.Options.Keyless == true then
             if Abyss.Options.KeylessUI == false then handleKeylessSkip() return end
@@ -2359,7 +2436,7 @@ function Abyss:LaunchJunkie(config)
         Abyss:Notify("Executed", "Script loaded successfully!", 2, "success")
         if Abyss.Callbacks.OnSuccess then Abyss.Callbacks.OnSuccess() end return
     end
-    getgenv().AbyssKeySysClosed = false
+    env.AbyssKeySystemClosed = false
     EnsureIconsReady(function()
         local success, Junkie = pcall(function() return loadstring(game:HttpGet("https://jnkie.com/sdk/library.lua"))() end)
         if not success or not Junkie then Abyss:Notify("Error", "Failed to load Junkie SDK", 5, "error") return end
@@ -2403,5 +2480,5 @@ end
 function Abyss:GetSavedKey() return loadKey() end
 function Abyss:ClearSavedKey() return clearKey() end
 
-getgenv().Abyss = Abyss
+env.AbyssKeySystem = Abyss
 return Abyss
