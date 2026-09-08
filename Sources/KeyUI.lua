@@ -50,7 +50,7 @@ Abyss.Appearance = {
 --links
 Abyss.Links = {
     GetKey = "",
-    Discord = "Soon..."
+    Discord = "https://discord.gg/y8gEe4htFS"
 }
 
 --storage
